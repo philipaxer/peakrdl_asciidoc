@@ -1,0 +1,36 @@
+// A small model exercising: loose registers under top, a regfile block,
+// a sub-addrmap block, enum encodings, and reset values.
+
+enum mode_e {
+    off = 2'd0 { desc = "Disabled"; };
+    slow = 2'd1 { desc = "Low power"; };
+    fast = 2'd2 { desc = "Full speed"; };
+};
+
+addrmap top {
+    name = "Top Level";
+    desc = "Example device with multiple blocks.";
+
+    reg {
+        name = "Control";
+        desc = "Main control register";
+        field { sw = rw; hw = r; } en[0:0] = 1;
+        field { sw = rw; hw = r; encode = mode_e; } mode[2:1] = 0;
+    } ctrl @ 0x0;
+
+    regfile {
+        name = "Diagnostic";
+        desc = "Diagnostic status block";
+        reg {
+            name = "Status";
+            field { sw = r; hw = w; } busy[0:0] = 0;
+        } status @ 0x0;
+    } diag @ 0x100;
+
+    addrmap {
+        name = "DMA Engine";
+        reg {
+            field { sw = rw; hw = r; } go[0:0] = 0;
+        } start @ 0x0;
+    } dma @ 0x200;
+};

@@ -1,0 +1,40 @@
+{% macro register(reg, depth) %}
+{{ heading(depth) }} {{ node_name(reg) }}
+
+{% if array_suffix(reg) %}
+*Address offset:* `{{ format_offset(reg) }}` _(where {{ index_ranges(reg) }})_ +
+{% else %}
+*Address offset:* `{{ format_offset(reg) }}` +
+{% endif %}
+*Reset:* `{{ reg_reset(reg) | hex }}` +
+*Width:* {{ reg.get_property('regwidth') }} bits
+
+{% if get_desc(reg) %}
+{{ get_desc(reg) }}
+
+{% endif %}
+[cols="1,3,1,2,5",options="header"]
+|===
+| Bits | Field | Access | Reset | Description
+
+{% for field in reg.fields() %}
+| {{ field | bitrange }} | `{{ field.inst_name }}` | {{ field | access }} | `{{ field.get_property('reset') | hex }}` | {{ get_desc(field) }}{{ field_notes(field, field_props) }}
+{% endfor %}
+|===
+
+{% for field in reg.fields() %}
+{% set enc = field.get_property('encode') %}
+{% if enc %}
+.`{{ field.inst_name }}` field encoding
+[cols="1,3,4",options="header"]
+|===
+| Value | Name | Description
+
+{% for member in enc %}
+| `{{ member.value | hex }}` | {{ member.rdl_name or member.name }} | {{ member.rdl_desc or '' }}
+{% endfor %}
+|===
+
+{% endif %}
+{% endfor %}
+{% endmacro %}

@@ -1,0 +1,26 @@
+{% import "summary.adoc.jinja" as sum_tmpl with context %}
+{% import "register.adoc.jinja" as reg_tmpl with context %}
+{% macro render_block(node, depth) %}
+{% if depth > 0 %}
+{{ heading(depth) }} {{ display_name(node) }}
+
+{% if array_suffix(node) %}
+*Address offset:* `{{ format_offset(node) }}` _(where {{ index_ranges(node) }})_
+
+{% endif %}
+{% if get_desc(node) %}
+{{ get_desc(node) }}
+
+{% endif %}
+{% endif %}
+{% set regs = child_registers(node) %}
+{% if summary and regs %}
+{{ sum_tmpl.summary_table(regs) }}
+{% endif %}
+{% for reg in regs %}
+{{ reg_tmpl.register(reg, depth + 1) }}
+{% endfor %}
+{% for blk in child_blocks(node) %}
+{{ render_block(blk, depth + 1) }}
+{% endfor %}
+{% endmacro %}

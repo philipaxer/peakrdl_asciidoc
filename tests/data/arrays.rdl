@@ -1,0 +1,29 @@
+// Exercises repeated (array) instances: a regfile array with an explicit
+// stride, a register array nested inside it, and a field array. Mirrors the
+// kind of structure produced by `grammeter[12] @ 0x1000 += 0x200`.
+
+addrmap arraydev {
+    name = "Array Device";
+    desc = "Device demonstrating array instances.";
+
+    reg {
+        name = "Global Control";
+        field { sw = rw; hw = r; } enable[0:0] = 0;
+    } gctrl @ 0x0;
+
+    regfile {
+        name = "Channel";
+        desc = "Per-channel register block.";
+
+        reg {
+            name = "Channel Config";
+            field { sw = rw; hw = r; } gain[7:0] = 0x10;
+        } cfg @ 0x0;
+
+        // Register array inside the (arrayed) regfile.
+        reg {
+            name = "Sample";
+            field { sw = r; hw = w; } value[15:0] = 0;
+        } sample[4] @ 0x10 += 0x4;
+    } channel[12] @ 0x1000 += 0x200;
+};

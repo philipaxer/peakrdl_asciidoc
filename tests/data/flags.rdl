@@ -1,0 +1,18 @@
+// Exercises field access side-effects rendered as description annotations.
+
+addrmap flagdev {
+    name = "Flag Device";
+
+    reg {
+        name = "Interrupt";
+        desc = "Interrupt status register";
+
+        field { sw = r;  hw = w;  onread = rclr; } rc_flag[0:0] = 0;
+        field { sw = rw; hw = w;  onwrite = woclr; } w1c_flag[1:1] = 0;
+        field { sw = rw; hw = r;  woset; } w1s_flag[2:2] = 0;
+        field { sw = w;  hw = r;  singlepulse; } trigger[3:3] = 0;
+        field { sw = r;  hw = rw; counter; } count[7:4] = 0;
+        field { sw = r;  hw = w;  sticky; } err[8:8] = 0;
+        field { sw = rw; hw = r; } plain[9:9] = 0;
+    } irq @ 0x0;
+};

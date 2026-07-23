@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "peakrdl-asciidoc"
+version = "0.1.0"
+requires-python = ">=3.10"
+readme = "README.md"
+description = "Export a SystemRDL register model to AsciiDoc documentation"
+license = { text = "MIT" }
+authors = [
+    { name = "Philip Axer", email = "philip.axer@gmail.com" },
+]
+keywords = [
+    "SystemRDL", "PeakRDL", "CSR", "register", "documentation",
+    "AsciiDoc", "asciidoctor", "generator", "EDA",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Documentation",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+dependencies = [
+    "systemrdl-compiler >= 1.29.0, < 2",
+    "jinja2 >= 3.0",
+]
+
+[project.optional-dependencies]
+cli = [
+    "peakrdl >= 1.1",
+]
+
+[project.urls]
+Source = "https://github.com/SystemRDL/PeakRDL-asciidoc"
+
+[project.entry-points."peakrdl.exporters"]
+asciidoc = "peakrdl_asciidoc.__peakrdl__:AsciiDocExporterDescriptor"
+
+[dependency-groups]
+test = [
+    "peakrdl",
+    "pytest",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+peakrdl_asciidoc = ["templates/*.jinja"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

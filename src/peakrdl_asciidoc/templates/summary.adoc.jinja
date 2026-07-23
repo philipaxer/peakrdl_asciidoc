@@ -1,0 +1,11 @@
+{% macro summary_table(regs, full_path=False) %}
+[cols="1,3,4,1",options="header"]
+|===
+| Offset | Register | Description | Reset
+
+{% for reg in regs %}
+| `{{ format_offset(reg, absolute=full_path) }}` | `{{ hier_name(reg) if full_path else node_name(reg) }}` | {{ get_desc(reg) }} | `{{ reg_reset(reg) | hex }}`
+{% endfor %}
+|===
+
+{% endmacro %}
