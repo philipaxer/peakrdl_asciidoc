@@ -4,7 +4,8 @@
 | Offset | Register | Description | Reset
 
 {% for reg in regs %}
-| `{{ format_offset(reg, absolute=full_path) }}` | `{{ hier_name(reg) if full_path else node_name(reg) }}` | {{ get_desc(reg) }} | `{{ reg_reset(reg) | hex }}`
+{% set label = hier_name(reg) if full_path else node_name(reg) %}
+| `{{ format_offset(reg, absolute=full_path) }}` | <<{{ anchor_id(reg) }},`{{ label }}`>> | {{ get_desc(reg) }} | `{{ reg_reset(reg) | hex }}`
 {% endfor %}
 |===
 

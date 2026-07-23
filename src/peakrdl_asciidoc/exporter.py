@@ -12,6 +12,8 @@ that it can be reused directly as a library::
     AsciiDocExporter().export(root.top, "my_design.adoc")
 """
 
+import re
+from importlib.metadata import PackageNotFoundError, version
 from typing import List, Optional, Union
 
 import jinja2
@@ -29,6 +31,11 @@ from systemrdl.node import (
 # Node types that are treated as "blocks" -- container instances that get their
 # own section / summary table.
 BlockNode = (AddrmapNode, RegfileNode, MemNode)
+
+try:
+    _VERSION = version("peakrdl-asciidoc")
+except PackageNotFoundError:  # pragma: no cover - only when running from source
+    _VERSION = "unknown"
 
 
 class AsciiDocExporter:
@@ -54,6 +61,7 @@ class AsciiDocExporter:
         self.jj_env.globals["array_suffix"] = array_suffix
         self.jj_env.globals["reg_reset"] = reg_reset
         self.jj_env.globals["hier_name"] = hier_name
+        self.jj_env.globals["anchor_id"] = anchor_id
         self.jj_env.globals["field_annotations"] = field_annotations
         self.jj_env.globals["field_notes"] = field_notes
 
@@ -66,6 +74,9 @@ class AsciiDocExporter:
         layout: str = "sections",
         summary: bool = True,
         field_props: bool = False,
+        show_title: bool = True,
+        toc: bool = True,
+        heading_offset: int = 0,
         template: str = "top.adoc.jinja",
     ) -> None:
         """Export ``node`` to an AsciiDoc file at ``path``.
@@ -87,6 +98,27 @@ class AsciiDocExporter:
             When ``True`` (default off), append short parenthesised notes to
             each field's description for access side-effects (clear-on-read,
             single-pulse, counter, ...).
+        show_title:
+            When ``True`` (default), emit a title heading for the whole
+            document. When ``False``, the title is omitted and every content
+            heading moves up one level (what would have been ``==`` becomes
+            ``=``), so the top-level blocks become the highest headings. No TOC
+            is emitted in this mode.
+        toc:
+            When ``True`` (default), emit ``:toc:`` / ``:toclevels:`` header
+            attributes. These are AsciiDoc document-header attributes, so they
+            are only emitted when a level-0 title is present, i.e. when
+            ``show_title`` is true and ``heading_offset == 0``.
+        heading_offset:
+            Non-negative integer added to every generated heading level,
+            including the title. With ``heading_offset == 0`` the title is a
+            level-0 document title (``= Title``) and a TOC may be emitted. With
+            ``heading_offset >= 1`` the title becomes a regular section heading
+            (``== Title``, ``=== Title``, ...) and no TOC is emitted, so the
+            output can be ``include::``-ed below an existing section. For
+            example ``heading_offset=2`` with title "Registers" produces a
+            ``=== Registers`` section that nests under a parent ``== ...``.
+            Equivalent to AsciiDoc's ``include::file.adoc[leveloffset=+N]``.
         template:
             Name of the top-level template to render.
         """
@@ -96,23 +128,34 @@ class AsciiDocExporter:
         if layout not in ("sections", "flat"):
             raise ValueError("layout must be 'sections' or 'flat'")
 
+        if heading_offset < 0:
+            raise ValueError("heading_offset must be >= 0")
+
         if title is None:
             title = node.get_property("name") or node.inst_name
 
         tmpl = self.jj_env.get_template(template)
         context = {
             "top": node,
+            "generator_version": _VERSION,
             "title": title,
             "layout": layout,
             "summary": summary,
             "field_props": field_props,
+            "show_title": show_title,
+            # TOC attributes only belong under a level-0 document title.
+            "show_toc": toc and heading_offset == 0 and show_title,
             # Helpers for template traversal
             "child_blocks": child_blocks,
             "child_registers": child_registers,
             "all_registers": all_registers,
             "node_name": node_name,
             "display_name": display_name,
-            "heading": heading,
+            # When the title is hidden, promote every content heading one level
+            # (heading(1) renders as the old heading(0), etc.).
+            "heading": lambda depth: heading(
+                depth + heading_offset - (0 if show_title else 1)
+            ),
             "get_desc": get_desc,
         }
         rendered = tmpl.render(**context)
@@ -176,6 +219,16 @@ def hier_name(node: Node) -> str:
     return ".".join(reversed(parts))
 
 
+_ANCHOR_RE = re.compile(r"[^A-Za-z0-9]+")
+
+
+def anchor_id(node: Node) -> str:
+    """A valid, stable AsciiDoc anchor ID for a node, derived from its
+    hierarchical (array-safe) path, e.g. ``reg_arraydev_channel_12_cfg``."""
+    slug = _ANCHOR_RE.sub("_", hier_name(node)).strip("_").lower()
+    return "reg_" + slug
+
+
 def heading(depth: int) -> str:
     """AsciiDoc section heading marker for a given nesting depth (>=0)."""
     return "=" * (depth + 1)
@@ -236,13 +289,13 @@ def field_annotations(field: FieldNode) -> List[str]:
         labels.append(_ONWRITE_LABELS[onwrite])
 
     if field.get_property("singlepulse"):
-        labels.append("Self-clearing (single pulse)")
+        labels.append("Self-clearing")
     if field.get_property("counter"):
         labels.append("Counter")
     if field.get_property("intr"):
         labels.append("Interrupt")
     if field.get_property("stickybit"):
-        labels.append("Sticky (per-bit)")
+        labels.append("Sticky")
     elif field.get_property("sticky"):
         labels.append("Sticky")
 
@@ -266,11 +319,11 @@ def access_str(field: FieldNode) -> str:
     r = field.is_sw_readable
     w = field.is_sw_writable
     if r and w:
-        return "rw"
+        return "RW"
     if r:
-        return "ro"
+        return "RO"
     if w:
-        return "wo"
+        return "WO"
     return "--"
 
 

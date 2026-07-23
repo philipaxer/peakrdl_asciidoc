@@ -27,11 +27,17 @@ enum encodings, reset values, and address offsets.
   - `flat`: one continuous stream of register tables with a single global
     summary.
 - **Register summary tables** (on by default): a compact
-  offset / register / description / reset overview. One per block in `sections`
-  mode; one global table in `flat` mode. Disable with `--no-summary`.
+  offset / register / description / reset overview. The register name in each
+  row is a cross-reference link that jumps to that register's detail table. One
+  summary per block in `sections` mode; one global table in `flat` mode.
+  Disable with `--no-summary`.
 - **Array-aware** — repeated (array) instances are documented **once** with an
   address-offset formula, e.g. `channel[12] @ 0x1000 += 0x200` renders as
   `0x1000 + N*0x200 (N = 0..11)` rather than 12 duplicated blocks.
+- **Standalone or includable** — by default a complete document (level-0 title +
+  TOC). Use `--no-toc` to drop the TOC, and `--heading-offset N` to push the
+  title down to a normal section heading so the output can be `include::`-ed
+  under an existing section of a larger document.
 - **Customizable** — override any built-in Jinja2 template via `--template-dir`.
 
 ## Installation
@@ -60,7 +66,42 @@ peakrdl asciidoc my_design.rdl -o my_design.adoc --field-props
 
 # Custom document title
 peakrdl asciidoc my_design.rdl -o my_design.adoc --title "My Device Registers"
+
+# Standalone document without a table of contents
+peakrdl asciidoc my_design.rdl -o my_design.adoc --no-toc
+
+# No title heading at all (top-level blocks become the highest headings)
+peakrdl asciidoc my_design.rdl -o my_design.adoc --no-title
+
+# Includable section for a larger document
+peakrdl asciidoc my_design.rdl -o registers.adoc --title Registers --heading-offset 2
 ```
+
+### Including the output in a larger document
+
+`--heading-offset N` adds `N` levels to **every** generated heading, including
+the title. At `N = 0` the title is a level-0 AsciiDoc document title (`= Title`)
+and a TOC may be emitted. At `N >= 1` the title becomes a regular section
+heading and no TOC is emitted, so the file slots cleanly under a parent section.
+
+For a parent structured like:
+
+```asciidoc
+== Some Section
+include::registers.adoc[]
+```
+
+generate with `--title Registers --heading-offset 2`, which produces:
+
+```asciidoc
+=== Registers
+==== ctrl
+...
+```
+
+This is equivalent to AsciiDoc's own `include::registers.adoc[leveloffset=+2]`,
+which you can use instead if you prefer to keep the offset in the parent
+document (in that case generate with the default `--heading-offset 0`).
 
 Summary tables are on by default (turn off with `--no-summary`); field
 side-effect notes are off by default (turn on with `--field-props`).
@@ -74,6 +115,9 @@ Options:
 | `--summary` / `--no-summary` | Emit register-summary tables. Default on. |
 | `--field-props` | Annotate field descriptions with access side-effects. Off by default. |
 | `--title TITLE` | Document title. Defaults to the top component's name. |
+| `--no-title` | Omit the title heading; every content heading moves up one level (top-level blocks become the highest headings). No TOC. |
+| `--no-toc` | Do not emit the `:toc:` header attributes. A TOC is only ever emitted with a level-0 title (title shown, `--heading-offset` 0). |
+| `--heading-offset N` | Add N levels to every generated heading (including the title) so the output nests under an existing section. Default 0. |
 | `--template-dir DIR` | Directory of custom templates that override the built-ins. |
 
 Render the resulting `.adoc` with
@@ -102,6 +146,9 @@ AsciiDocExporter().export(
     layout="sections",   # or "flat"
     summary=True,        # register-summary tables (default on; --no-summary)
     field_props=False,   # field side-effect notes (default off; --field-props)
+    show_title=True,     # emit the title heading (--no-title)
+    toc=True,            # emit :toc: header, title + offset 0 only (--no-toc)
+    heading_offset=0,    # shift all headings incl. title deeper (--heading-offset)
 )
 ```
 

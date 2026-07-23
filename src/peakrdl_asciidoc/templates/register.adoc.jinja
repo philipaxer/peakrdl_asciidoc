@@ -1,4 +1,5 @@
 {% macro register(reg, depth) %}
+[#{{ anchor_id(reg) }}]
 {{ heading(depth) }} {{ node_name(reg) }}
 
 {% if array_suffix(reg) %}
