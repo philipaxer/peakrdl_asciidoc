@@ -1,0 +1,38 @@
+// Exercises --ifdef-property: a conditional block, a conditional register
+// with a conditional field inside a conditional block, and an enum field.
+
+property doc_if {
+    component = addrmap | regfile | reg | field;
+    type = string;
+};
+
+enum mode_e {
+    off = 1'd0 { desc = "Disabled"; };
+    on = 1'd1 { desc = "Enabled"; };
+};
+
+addrmap top {
+    name = "Top Level";
+
+    reg {
+        field { sw = rw; hw = r; } en[0:0] = 0;
+        field { sw = rw; hw = r; doc_if = "has-turbo"; encode = mode_e; } turbo[1:1] = 0;
+    } ctrl @ 0x0;
+
+    reg {
+        doc_if = "has-dbg";
+        field { sw = r; hw = w; } state[7:0] = 0;
+    } dbg @ 0x4;
+
+    regfile {
+        name = "Timer";
+        doc_if = "has-timer";
+        reg {
+            field { sw = rw; hw = r; } value[15:0] = 0;
+        } div @ 0x0;
+        reg {
+            doc_if = "internal,has-trim";
+            field { sw = rw; hw = r; } code[3:0] = 0;
+        } trim @ 0x4;
+    } timer @ 0x100;
+};

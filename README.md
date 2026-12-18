@@ -38,6 +38,9 @@ enum encodings, reset values, and address offsets.
   TOC). Use `--no-toc` to drop the TOC, and `--heading-offset N` to push the
   title down to a normal section heading so the output can be `include::`-ed
   under an existing section of a larger document.
+- **Conditional output** (opt-in via `--ifdef-property`) — a block, register or
+  field tagged in the SystemRDL source is wrapped in `ifdef::...[]`, so the
+  including document selects per build which parts are rendered.
 - **Customizable** — override any built-in Jinja2 template via `--template-dir`.
 
 ## Installation
@@ -103,6 +106,57 @@ This is equivalent to AsciiDoc's own `include::registers.adoc[leveloffset=+2]`,
 which you can use instead if you prefer to keep the offset in the parent
 document (in that case generate with the default `--heading-offset 0`).
 
+### Conditional output and repeated includes
+
+One register description often serves several builds of a design that differ
+in which optional parts exist. Declare a string property in the SystemRDL
+source and assign it wherever a block, register or field is optional; the
+value is the AsciiDoc attribute that must be set for that part to be rendered:
+
+```systemrdl
+property doc_if { component = addrmap | regfile | reg | field; type = string; };
+
+addrmap my_design {
+    regfile {
+        doc_if = "has-timer";
+        reg { field { sw = rw; hw = r; } value[15:0] = 0; } div @ 0x0;
+    } timer @ 0x100;
+};
+```
+
+```bash
+peakrdl asciidoc my_design.rdl -o registers.adoc --ifdef-property doc_if
+```
+
+The timer section is emitted between `ifdef::has-timer[]` and
+`endif::has-timer[]`, and the parent document decides:
+
+```asciidoc
+:has-timer:
+include::registers.adoc[]
+```
+
+A value may join several attributes with `,` (any of them) or `+` (all of
+them), as `ifdef` itself accepts. A tagged register is also removed from the
+summary table, and a tagged field from its register's field table.
+
+To include the same output more than once in one document, for example once
+per instance of a block, the anchors must differ per include. Generate with
+an attribute reference as the prefix and set that attribute before each
+include:
+
+```bash
+peakrdl asciidoc my_design.rdl -o registers.adoc --anchor-prefix '{inst}-'
+```
+
+```asciidoc
+:inst: timer0
+include::registers.adoc[]
+
+:inst: timer1
+include::registers.adoc[]
+```
+
 Summary tables are on by default (turn off with `--no-summary`); field
 side-effect notes are off by default (turn on with `--field-props`).
 
@@ -118,6 +172,8 @@ Options:
 | `--no-title` | Omit the title heading; every content heading moves up one level (top-level blocks become the highest headings). No TOC. |
 | `--no-toc` | Do not emit the `:toc:` header attributes. A TOC is only ever emitted with a level-0 title (title shown, `--heading-offset` 0). |
 | `--heading-offset N` | Add N levels to every generated heading (including the title) so the output nests under an existing section. Default 0. |
+| `--ifdef-property NAME` | Wrap every block, register or field that assigns the user-defined string property NAME in `ifdef::<value>[]` ... `endif::<value>[]`. Off by default. |
+| `--anchor-prefix TEXT` | Put TEXT in front of every register anchor and every cross-reference to one. Default empty. |
 | `--template-dir DIR` | Directory of custom templates that override the built-ins. |
 
 Render the resulting `.adoc` with
@@ -149,6 +205,8 @@ AsciiDocExporter().export(
     show_title=True,     # emit the title heading (--no-title)
     toc=True,            # emit :toc: header, title + offset 0 only (--no-toc)
     heading_offset=0,    # shift all headings incl. title deeper (--heading-offset)
+    ifdef_property=None, # property whose value wraps a part in ifdef (--ifdef-property)
+    anchor_prefix="",    # text before every register anchor (--anchor-prefix)
 )
 ```
 

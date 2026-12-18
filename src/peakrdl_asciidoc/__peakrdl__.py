@@ -105,6 +105,30 @@ class AsciiDocExporterDescriptor(ExporterSubcommandPlugin):
         )
 
         arg_group.add_argument(
+            "--ifdef-property",
+            default=None,
+            metavar="NAME",
+            help=(
+                "Name of a user-defined string property. A block, register or "
+                "field that assigns it is wrapped in ifdef::<value>[] ... "
+                "endif::<value>[], so the including document selects with an "
+                "attribute whether that part is rendered."
+            ),
+        )
+
+        arg_group.add_argument(
+            "--anchor-prefix",
+            default="",
+            metavar="TEXT",
+            help=(
+                "Put TEXT in front of every register anchor and every "
+                "cross-reference to one. It may hold an attribute reference, "
+                "e.g. '{inst}-', to keep anchors unique when the output is "
+                "included more than once in one document."
+            ),
+        )
+
+        arg_group.add_argument(
             "--template-dir",
             default=None,
             help=(
@@ -125,4 +149,6 @@ class AsciiDocExporterDescriptor(ExporterSubcommandPlugin):
             show_title=options.show_title,
             toc=options.toc,
             heading_offset=options.heading_offset,
+            ifdef_property=options.ifdef_property,
+            anchor_prefix=options.anchor_prefix,
         )

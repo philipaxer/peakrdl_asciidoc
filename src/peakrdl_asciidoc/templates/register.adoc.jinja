@@ -1,5 +1,5 @@
 {% macro register(reg, depth) %}
-[#{{ anchor_id(reg) }}]
+{{ ifdef_open(reg) }}[#{{ anchor_id(reg) }}]
 {{ heading(depth) }} {{ node_name(reg) }}
 
 {% if array_suffix(reg) %}
@@ -19,14 +19,14 @@
 | Bits | Field | Access | Reset | Description
 
 {% for field in reg.fields() %}
-| {{ field | bitrange }} | `{{ field.inst_name }}` | {{ field | access }} | `{{ field.get_property('reset') | hex }}` | {{ get_desc(field) }}{{ field_notes(field, field_props) }}
-{% endfor %}
+{{ ifdef_open(field) }}| {{ field | bitrange }} | `{{ field.inst_name }}` | {{ field | access }} | `{{ field.get_property('reset') | hex }}` | {{ get_desc(field) }}{{ field_notes(field, field_props) }}
+{{ ifdef_close(field) }}{% endfor %}
 |===
 
 {% for field in reg.fields() %}
 {% set enc = field.get_property('encode') %}
 {% if enc %}
-.`{{ field.inst_name }}` field encoding
+{{ ifdef_open(field) }}.`{{ field.inst_name }}` field encoding
 [cols="1,3,4",options="header"]
 |===
 | Value | Name | Description
@@ -36,6 +36,6 @@
 {% endfor %}
 |===
 
-{% endif %}
+{{ ifdef_close(field) }}{% endif %}
 {% endfor %}
-{% endmacro %}
+{{ ifdef_close(reg) }}{% endmacro %}

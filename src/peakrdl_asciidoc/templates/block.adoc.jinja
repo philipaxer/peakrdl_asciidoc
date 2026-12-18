@@ -2,7 +2,7 @@
 {% import "register.adoc.jinja" as reg_tmpl with context %}
 {% macro render_block(node, depth) %}
 {% if depth > 0 %}
-{{ heading(depth) }} {{ display_name(node) }}
+{{ ifdef_open(node) }}{{ heading(depth) }} {{ display_name(node) }}
 
 {% if array_suffix(node) %}
 *Address offset:* `{{ format_offset(node) }}` _(where {{ index_ranges(node) }})_
@@ -23,4 +23,6 @@
 {% for blk in child_blocks(node) %}
 {{ render_block(blk, depth + 1) }}
 {% endfor %}
+{% if depth > 0 %}
+{{ ifdef_close(node) }}{% endif %}
 {% endmacro %}

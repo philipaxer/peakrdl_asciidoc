@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+- Conditional output: `--ifdef-property NAME` names a user-defined string
+  property. A block, register or field that assigns it is wrapped in
+  `ifdef::<value>[]` ... `endif::<value>[]`, so the including document selects
+  with an attribute whether that part is rendered. A register's summary row
+  and a field's encoding table follow the same condition; in the `flat` layout
+  a register also carries the conditions of the blocks around it.
+- `--anchor-prefix TEXT` puts TEXT in front of every register anchor and every
+  cross-reference to one. With an attribute reference such as `{inst}-` the
+  same output can be included more than once in one document.
+- Both are off by default; output without them is unchanged.
+
 ## 0.2.0
 
 - Include support for larger documents:

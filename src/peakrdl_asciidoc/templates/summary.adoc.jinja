@@ -5,8 +5,8 @@
 
 {% for reg in regs %}
 {% set label = hier_name(reg) if full_path else node_name(reg) %}
-| `{{ format_offset(reg, absolute=full_path) }}` | <<{{ anchor_id(reg) }},`{{ label }}`>> | {{ get_desc(reg) }} | `{{ reg_reset(reg) | hex }}`
-{% endfor %}
+{{ ifdef_open(reg) }}| `{{ format_offset(reg, absolute=full_path) }}` | <<{{ anchor_id(reg) }},`{{ label }}`>> | {{ get_desc(reg) }} | `{{ reg_reset(reg) | hex }}`
+{{ ifdef_close(reg) }}{% endfor %}
 |===
 
 {% endmacro %}

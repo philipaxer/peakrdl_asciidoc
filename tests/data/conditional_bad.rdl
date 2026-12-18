@@ -1,0 +1,8 @@
+property doc_if { component = reg; type = string; };
+
+addrmap top {
+    reg {
+        doc_if = "not a name";
+        field { sw = rw; hw = r; } en[0:0] = 0;
+    } ctrl @ 0x0;
+};

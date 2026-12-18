@@ -77,6 +77,8 @@ class AsciiDocExporter:
         show_title: bool = True,
         toc: bool = True,
         heading_offset: int = 0,
+        ifdef_property: Optional[str] = None,
+        anchor_prefix: str = "",
         template: str = "top.adoc.jinja",
     ) -> None:
         """Export ``node`` to an AsciiDoc file at ``path``.
@@ -119,6 +121,19 @@ class AsciiDocExporter:
             example ``heading_offset=2`` with title "Registers" produces a
             ``=== Registers`` section that nests under a parent ``== ...``.
             Equivalent to AsciiDoc's ``include::file.adoc[leveloffset=+N]``.
+        ifdef_property:
+            Name of a user-defined SystemRDL property of type ``string``. A
+            block, register or field that assigns it is wrapped in
+            ``ifdef::<value>[]`` ... ``endif::<value>[]``, so the including
+            document decides with an attribute whether that part is rendered.
+            The value is an AsciiDoc attribute name, or several joined by
+            ``,`` (any) or ``+`` (all). ``None`` (default) emits no
+            conditionals.
+        anchor_prefix:
+            Text put in front of every register anchor and every
+            cross-reference to one. It may hold an AsciiDoc attribute
+            reference such as ``{inst}-``, which keeps the anchors unique when
+            the output is included more than once in one document.
         template:
             Name of the top-level template to render.
         """
@@ -133,6 +148,24 @@ class AsciiDocExporter:
 
         if title is None:
             title = node.get_property("name") or node.inst_name
+
+        # An unknown name would read as "never assigned" on every node and
+        # silently emit no conditional at all.
+        if ifdef_property and (
+            ifdef_property not in node.env.property_rules.user_properties
+        ):
+            raise ValueError(
+                f"property '{ifdef_property}' is not defined in the SystemRDL source"
+            )
+
+        # In the flat layout a block has no section of its own to wrap, so
+        # each register also carries the conditions of the blocks around it.
+        inherit = layout == "flat"
+
+        def conds(n: Node) -> List[str]:
+            return ifdef_conditions(
+                n, ifdef_property, inherit=inherit and isinstance(n, RegNode)
+            )
 
         tmpl = self.jj_env.get_template(template)
         context = {
@@ -157,6 +190,11 @@ class AsciiDocExporter:
                 depth + heading_offset - (0 if show_title else 1)
             ),
             "get_desc": get_desc,
+            "anchor_id": lambda n: anchor_prefix + anchor_id(n),
+            "ifdef_open": lambda n: "".join(f"ifdef::{c}[]\n" for c in conds(n)),
+            "ifdef_close": lambda n: "".join(
+                f"endif::{c}[]\n" for c in reversed(conds(n))
+            ),
         }
         rendered = tmpl.render(**context)
 
@@ -227,6 +265,40 @@ def anchor_id(node: Node) -> str:
     hierarchical (array-safe) path, e.g. ``reg_arraydev_channel_12_cfg``."""
     slug = _ANCHOR_RE.sub("_", hier_name(node)).strip("_").lower()
     return "reg_" + slug
+
+
+_IFDEF_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*([,+][A-Za-z0-9_][A-Za-z0-9_-]*)*")
+
+
+def ifdef_conditions(
+    node: Node, prop: Optional[str], inherit: bool = False
+) -> List[str]:
+    """Conditions under which ``node`` is rendered, outermost first.
+
+    Each is the value ``node`` (or, with ``inherit``, a block that contains
+    it) assigns to the user-defined property ``prop``: an AsciiDoc attribute
+    name, or several joined by ``,`` or ``+``.
+    """
+    if not prop:
+        return []
+    chain: List[Node] = []
+    n: Optional[Node] = node
+    while n is not None and not isinstance(n, RootNode):
+        chain.append(n)
+        n = n.parent if inherit else None
+
+    result: List[str] = []
+    for n in reversed(chain):
+        value = n.get_property(prop, default=None)
+        if value is None:
+            continue
+        if not isinstance(value, str) or not _IFDEF_RE.fullmatch(value):
+            raise ValueError(
+                f"{hier_name(n)}: {prop} = {value!r} is not an AsciiDoc "
+                "attribute name (several may be joined by ',' or '+')"
+            )
+        result.append(value)
+    return result
 
 
 def heading(depth: int) -> str:

@@ -297,3 +297,110 @@ def test_invalid_layout_raises(tmp_path):
     top = elaborate("multiblock.rdl")
     with pytest.raises(ValueError):
         AsciiDocExporter().export(top, str(tmp_path / "x.adoc"), layout="bogus")
+
+
+# ---------------------------------------------------------------------------
+# Conditional output (ifdef property)
+# ---------------------------------------------------------------------------
+def test_ifdef_off_by_default(tmp_path):
+    text = render(tmp_path, "conditional.rdl")
+    assert "ifdef::" not in text
+    assert "endif::" not in text
+
+
+def test_ifdef_wraps_block_section(tmp_path):
+    text = render(tmp_path, "conditional.rdl", ifdef_property="doc_if")
+    lines = text.splitlines()
+    start = lines.index("ifdef::has-timer[]")
+    end = len(lines) - 1 - lines[::-1].index("endif::has-timer[]")
+    assert lines[start + 1] == "== Timer"
+    # Both registers of the block sit inside its conditional.
+    assert start < lines.index("=== div") < end
+    assert start < lines.index("=== trim") < end
+
+
+def test_ifdef_wraps_register_and_summary_row(tmp_path):
+    text = render(tmp_path, "conditional.rdl", ifdef_property="doc_if")
+    assert "ifdef::has-dbg[]\n[#reg_top_dbg]\n== dbg\n" in text
+    assert "ifdef::has-dbg[]\n| `0x4` | <<reg_top_dbg,`dbg`>> |" in text
+    # Section and summary row are each closed.
+    assert text.count("ifdef::has-dbg[]") == 2
+    assert text.count("endif::has-dbg[]") == 2
+
+
+def test_ifdef_wraps_field_row_and_encoding(tmp_path):
+    text = render(tmp_path, "conditional.rdl", ifdef_property="doc_if")
+    assert "ifdef::has-turbo[]\n| 1 | `turbo` |" in text
+    assert "ifdef::has-turbo[]\n.`turbo` field encoding" in text
+    assert text.count("endif::has-turbo[]") == 2
+    # The unconditional field of the same register is not wrapped.
+    assert "ifdef::has-turbo[]\n| 0 | `en`" not in text
+
+
+def test_ifdef_accepts_joined_attributes(tmp_path):
+    text = render(tmp_path, "conditional.rdl", ifdef_property="doc_if")
+    assert "ifdef::internal,has-trim[]\n[#reg_top_timer_trim]" in text
+    assert "endif::internal,has-trim[]" in text
+
+
+def test_ifdef_balanced(tmp_path):
+    for layout in ("sections", "flat"):
+        text = render(
+            tmp_path, "conditional.rdl", layout=layout, ifdef_property="doc_if"
+        )
+        stack = []
+        for line in text.splitlines():
+            if line.startswith("ifdef::"):
+                stack.append(line[len("ifdef::"):])
+            elif line.startswith("endif::"):
+                assert stack.pop() == line[len("endif::"):]
+        assert not stack
+
+
+def test_ifdef_flat_registers_inherit_block_condition(tmp_path):
+    text = render(
+        tmp_path, "conditional.rdl", layout="flat", ifdef_property="doc_if"
+    )
+    # No block section exists in the flat layout, so the register carries it.
+    assert "ifdef::has-timer[]\n[#reg_top_timer_div]" in text
+    assert (
+        "ifdef::has-timer[]\nifdef::internal,has-trim[]\n[#reg_top_timer_trim]"
+        in text
+    )
+    assert "ifdef::has-timer[]\n| `0x100` | <<reg_top_timer_div," in text
+
+
+def test_ifdef_undefined_property_raises(tmp_path):
+    top = elaborate("multiblock.rdl")
+    with pytest.raises(ValueError, match="not defined"):
+        AsciiDocExporter().export(
+            top, str(tmp_path / "x.adoc"), ifdef_property="doc_if"
+        )
+
+
+def test_ifdef_invalid_value_raises(tmp_path):
+    top = elaborate("conditional_bad.rdl")
+    with pytest.raises(ValueError, match="attribute name"):
+        AsciiDocExporter().export(
+            top, str(tmp_path / "x.adoc"), ifdef_property="doc_if"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Anchor prefix
+# ---------------------------------------------------------------------------
+def test_anchor_prefix_on_anchors_and_links(tmp_path):
+    text = render(tmp_path, "multiblock.rdl", anchor_prefix="{inst}-")
+    assert "[#{inst}-reg_top_ctrl]" in text
+    assert "<<{inst}-reg_top_ctrl,`ctrl`>>" in text
+    # No anchor or link is left without the prefix.
+    assert "[#reg_" not in text
+    assert "<<reg_" not in text
+
+
+def test_anchor_prefix_flat(tmp_path):
+    text = render(
+        tmp_path, "multiblock.rdl", layout="flat", anchor_prefix="{inst}-"
+    )
+    assert "[#{inst}-reg_top_diag_status]" in text
+    assert "<<{inst}-reg_top_diag_status,`top.diag.status`>>" in text
