@@ -13,7 +13,6 @@ that it can be reused directly as a library::
 """
 
 import re
-from importlib.metadata import PackageNotFoundError, version
 from typing import List, Optional, Union
 
 import jinja2
@@ -31,11 +30,6 @@ from systemrdl.node import (
 # Node types that are treated as "blocks" -- container instances that get their
 # own section / summary table.
 BlockNode = (AddrmapNode, RegfileNode, MemNode)
-
-try:
-    _VERSION = version("peakrdl-asciidoc")
-except PackageNotFoundError:  # pragma: no cover - only when running from source
-    _VERSION = "unknown"
 
 
 class AsciiDocExporter:
@@ -170,7 +164,6 @@ class AsciiDocExporter:
         tmpl = self.jj_env.get_template(template)
         context = {
             "top": node,
-            "generator_version": _VERSION,
             "title": title,
             "layout": layout,
             "summary": summary,

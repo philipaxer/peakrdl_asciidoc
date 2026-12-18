@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- The banner comment no longer carries the tool version, so a committed
+  generated file stays byte-identical across exporter releases that do not
+  change its content.
+
 ## 0.3.0
 
 - Conditional output: `--ifdef-property NAME` names a user-defined string
